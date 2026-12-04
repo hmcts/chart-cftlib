@@ -4,8 +4,6 @@ Helm chart for running a CFT service and its platform dependencies under [rse-cf
 
 The pod runs the consumer's cftlib image, which starts the service with CCD, AM, XUI and the optional work allocation and hearings services in one JVM. It authenticates against the real AAT IDAM and S2S. For the `hmc` and `servicebus` features it adds the Service Bus emulator and its SQL Server as containers of the same pod.
 
-`appVersion` is the minimum rse-cft-lib release the chart needs: the first one with work allocation and hearings under AAT auth and `RSE_LIB_SERVICEBUS=external` (hmcts/rse-cft-lib#2897).
-
 ## What the consumer provides
 
 - **The image**, built from the service with a warm Gradle cache The default command is `./gradlew --offline --no-daemon --console=plain bootWithCCD` in `/app`. For `hmc` the image also holds the Service Bus emulator config, written at build time with `./gradlew writeServiceBusConfig` to `build/cftlib/servicebus/Config.json` (`serviceBus.configPath`).
