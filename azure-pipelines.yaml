@@ -28,6 +28,8 @@ jobs:
     parameters:
       chartName: cftlib
       chartReleaseName: chart-cftlib-ci-test
+      # The templates still default to DCD-CFTAPPS-DEV, which was retired on 2026-12-03.
+      serviceConnection: DCD-CFTAPPS-DEV-WIF
       chartNamespace: chart-tests
       helmInstallTimeout: "500"
       kubeconformValuesFile: ci-values-minimal.yaml
@@ -47,4 +49,5 @@ jobs:
     parameters:
       chartName: cftlib
       chartReleaseName: chart-cftlib
+      serviceConnection: DCD-CFTAPPS-DEV-WIF
       chartNamespace: chart-tests
