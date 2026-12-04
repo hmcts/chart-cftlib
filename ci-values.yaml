@@ -1,0 +1,27 @@
+# Installed by the validation pipeline, which waits for the pod to be ready. A stand-in for a consumer's image
+# writes the ready file, and nothing listens on the application port, so the liveness probe is off. Key vaults are
+# off as the test namespace has no workload identity for them.
+image: hmctsprod.azurecr.io/imported/eclipse-temurin:21
+ingressHost: "{{ .Release.Name }}.service.core-compute-preview.internal"
+authMode: local
+command:
+  - sh
+  - -c
+  - touch /tmp/cftlib-configured && exec sleep 3600
+args: []
+workingDir: /tmp
+resources:
+  requests:
+    memory: 64Mi
+    cpu: 50m
+  limits:
+    memory: 256Mi
+    cpu: 250m
+livenessProbe:
+  enabled: false
+env:
+  SERVICE_ENV: "{{ .Release.Name }}"
+global:
+  tenantId: "531ff96d-0ae9-462a-8d2d-bec7c0b42082"
+  environment: aat
+  enableKeyVaults: false
