@@ -48,7 +48,7 @@ true
 {{- end -}}
 {{- end -}}
 
-{{/* Name of a vault as the java chart derives it. Takes (dict "root" $ "vault" "pcs" "info" {...}). */}}
+{{/* Name of a vault as the java chart derives it. Takes (dict "root" $ "vault" "my-team" "info" {...}). */}}
 {{- define "cftlib.vaultName" -}}
 {{- $env := (.root.Values.global | default dict).environment -}}
 {{- if or (default false .info.excludeEnvironmentSuffix) (not $env) -}}

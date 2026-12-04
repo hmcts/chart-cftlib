@@ -8,7 +8,7 @@ The pod runs the consumer's cftlib image, which starts the service with CCD, AM,
 
 ## What the consumer provides
 
-- **The image**, built from the service with a warm Gradle cache, as pcs-api's `Dockerfile.cftlib` does. The default command is `./gradlew --offline --no-daemon --console=plain bootWithCCD` in `/app`. For `hmc` the image also holds the Service Bus emulator config, written at build time with `./gradlew writeServiceBusConfig` to `build/cftlib/servicebus/Config.json` (`serviceBus.configPath`).
+- **The image**, built from the service with a warm Gradle cache The default command is `./gradlew --offline --no-daemon --console=plain bootWithCCD` in `/app`. For `hmc` the image also holds the Service Bus emulator config, written at build time with `./gradlew writeServiceBusConfig` to `build/cftlib/servicebus/Config.json` (`serviceBus.configPath`).
 - **`build.gradle`** reads the heap from the variable the chart sets (its name is a value). The auth mode needs no change: the chart sets `RSE_LIB_AUTH_MODE`, which overrides `authMode`.
 
   ```groovy
@@ -41,16 +41,16 @@ cftlib:
   enabled: true
   image: ${IMAGE_NAME}
   ingressHost: ${SERVICE_FQDN}
-  applicationPort: 3206
-  serviceAccountName: pcs
+  applicationPort: 4550
+  serviceAccountName: my-team
   features: [wa, hmc, localServices]
   env:
-    PCS_API_ENV: ${SERVICE_NAME}
+    LAUNCHDARKLY_ENV: ${SERVICE_NAME}
   keyVaults:
-    pcs:
+    my-team:
       secrets:
         - name: gov-notify-key
-          alias: PCS_NOTIFY_API_KEY
+          alias: NOTIFY_API_KEY
   stubbed:
     - SEND_LETTER_URL
     - name: PAYMENT_API_URL
@@ -71,7 +71,7 @@ global:
 
 ### Stubbing dependencies with wiremock
 
-A subchart cannot read the consumer's files, so the stub mappings ConfigMap is the consumer's: a template in the consumer chart that builds a ConfigMap named `<release>-wiremock-stubs` from its own `wiremock-mappings/**/*.json` with `.Files.Glob`, one key per mapping file, as pcs-api's `cftlib-wiremock-stubs.yaml` does. The consumer mounts it through `cftlib.wiremock.volumes` and `volumeMounts` as above, with the ConfigMap name written out, as the wiremock chart does not template it. Each name in `stubbed` is set in the cftlib container to the URL of the wiremock service, `http://<release>-wiremock`, plus the entry's `path`. The service name comes from `wiremock.releaseNameOverride`, which defaults to `<release>-wiremock`.
+A subchart cannot read the consumer's files, so the stub mappings ConfigMap is the consumer's: a template in the consumer chart that builds a ConfigMap named `<release>-wiremock-stubs` from its own `wiremock-mappings/**/*.json` with `.Files.Glob`, one key per mapping file. The consumer mounts it through `cftlib.wiremock.volumes` and `volumeMounts` as above, with the ConfigMap name written out, as the wiremock chart does not template it. Each name in `stubbed` is set in the cftlib container to the URL of the wiremock service, `http://<release>-wiremock`, plus the entry's `path`. The service name comes from `wiremock.releaseNameOverride`, which defaults to `<release>-wiremock`.
 
 ### Authentication and secrets
 
