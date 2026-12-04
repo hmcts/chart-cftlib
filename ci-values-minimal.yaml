@@ -1,5 +1,6 @@
 # Fed into: kubeconform
-image: hmctsprod.azurecr.io/test/app:latest # required with ingressHost and global.tenantId; all other values fall through to values.yaml defaults
+image: hmctsprod.azurecr.io/test/app:latest # required with ingressHost, vault and global.tenantId; all other values fall through to values.yaml defaults
 ingressHost: ci-minimal.service.core-compute-preview.internal
+vault: my-team
 global:
   tenantId: "531ff96d-0ae9-462a-8d2d-bec7c0b42082"

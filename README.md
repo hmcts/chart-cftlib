@@ -6,7 +6,7 @@ The pod runs the consumer's cftlib image, which starts the service with CCD, AM,
 
 ## What the consumer provides
 
-- **The image**, built from the service with a warm Gradle cache The default command is `./gradlew --offline --no-daemon --console=plain bootWithCCD` in `/app`. For `hmc` the image also holds the Service Bus emulator config, written at build time with `./gradlew writeServiceBusConfig` to `build/cftlib/servicebus/Config.json` (`serviceBus.configPath`).
+- **The image**, built from the service with a warm Gradle cache. The default command is `./gradlew --offline --no-daemon --console=plain bootWithCCD` in `/app`. For `hmc` the image also holds the Service Bus emulator config, written at build time with `./gradlew writeServiceBusConfig` to `build/cftlib/servicebus/Config.json` (`serviceBus.configPath`).
 - **`build.gradle`** reads the heap from the variable the chart sets (its name is a value). The auth mode needs no change: the chart sets `RSE_LIB_AUTH_MODE`, which overrides `authMode`.
 
   ```groovy
@@ -17,7 +17,8 @@ The pod runs the consumer's cftlib image, which starts the service with CCD, AM,
 
   The same `features` and environment go to `writeServiceBusConfig`. Do not set `CI` in the image: cftlib skips the AAT secrets when it is set.
 - **A ready file.** The service's `CFTLibConfigurer` writes the path in `CFTLIB_READY_FILE` once its users, role assignments and CCD definition are in place. The pod is ready, and the helm install finishes, only then.
-- **A service account with workload identity** that can read the key vaults you list, the `wa` and `hmc` vaults for those features, and the `rse-cft-lib` vault (secret `aat-env`).
+- **The team's own key vault** (`vault`), holding copies of `aat-env` and the work allocation and hearings secrets: see [Secrets in the team vault](#secrets-in-the-team-vault).
+- **A service account with workload identity** that can read the team vault and any others you list in `keyVaults`.
 - **Secrets as the service reads them.** Key vault secrets are mounted as files under `/mnt/secrets/<vault>`, as for the java chart. Read them with `spring.config.import=optional:configtree:/mnt/secrets/<vault>/`, or set the variables from the files in the build.
 
 ## Using it
@@ -41,6 +42,7 @@ cftlib:
   ingressHost: ${SERVICE_FQDN}
   applicationPort: 4550
   serviceAccountName: my-team
+  vault: my-team
   features: [wa, hmc, localServices]
   env:
     LAUNCHDARKLY_ENV: ${SERVICE_NAME}
@@ -75,10 +77,24 @@ A subchart cannot read the consumer's files, so the stub mappings ConfigMap is t
 
 With `authMode: aat` (the default) the pod uses AAT IDAM and S2S and no simulator:
 
-- The `aat-env` secret of the `rse-cft-lib` key vault is mounted at `build/cftlib/.aat-env-<aatEnv.version>`, where cftlib looks for it before calling `az`. Keep `aatEnv.version` equal to the version pinned in `CftlibExec.fetchAndSetAATSecrets` for the rse-cft-lib release in use. Variables in that file take precedence over the chart's `env`.
+- The `aat-env` secret of the team vault is mounted at `build/cftlib/.aat-env-<aatEnv.version>`, where cftlib looks for it before calling `az`. Keep `aatEnv.version` equal to the version pinned in `CftlibExec.fetchAndSetAATSecrets` for the rse-cft-lib release in use: it names the file cftlib reads. The vault's latest version of the secret is mounted, unless `aatEnv.vaultVersion` names one. Variables in that file take precedence over the chart's `env`.
 - `S2S_URL` and `IDAM_API_URL` are set from `global.environment`. cftlib defaults the token issuers AAT deploys itself (HMC's `OIDC_ISSUER*`, WA's `IDAM_SECURITY_ALLOWED_ISSUER_0` and `_1`); `aat.issuers` replaces any of them.
 - The key vault volumes use workload identity. The client id is `workloadIdentityClientId`, or the `azure.workload.identity/client-id` annotation of the service account, looked up on the cluster. If neither gives one the install fails naming both. Under `helm template`, `helm lint` and dry runs nothing can be looked up, so a placeholder id is rendered instead.
-- `platformKeyVaults` reads the S2S secrets of the in-JVM services, the system users and IDAM client secrets of work allocation and hearings, from the AAT `wa` and `hmc` vaults into environment variables. If `aat-env` already carries any of them, remove the entry: `platformKeyVaults.wa.disabled: true`, or replace its `secrets` list.
+- `platformKeyVaults` reads the S2S secrets of the in-JVM services, the system users and IDAM client secrets of work allocation and hearings, from the team vault into environment variables. If `aat-env` already carries any of them, remove the entry: `platformKeyVaults.wa.disabled: true`, or replace its `secrets` list.
+
+### Secrets in the team vault
+
+The pod reads every secret from the team's own vault, so no other team has to grant it access. Copy these into it, under the same names; `bin/copy-secrets.sh <team-vault>` does it without printing a value, and needs read access to the source vaults and write access to yours:
+
+| Secret | From | Needed for |
+|---|---|---|
+| `aat-env`, at the version `aatEnv.version` names | `rse-cft-lib` | always, with `authMode: aat` |
+| `s2s-secret-case-event-handler`, `s2s-secret-workflow-api`, `s2s-secret-task-monitor`, `s2s-secret-task-management-api` | `wa-aat` | `wa` |
+| `wa-system-username`, `wa-system-password`, `wa-idam-client-secret` | `wa-aat` | `wa` |
+| `hmc-cft-hearing-service-s2s-secret`, `hmc-hmi-inbound-adapter-s2s-secret` | `hmc-aat` | `hmc` |
+| `idam-hmc-system-user-username`, `idam-hmc-system-user-password`, `idam-hmc-hmi-inbound-adapter-client-secret` | `hmc-aat` | `hmc` |
+
+The copies do not follow the originals: copy them again when an owner rotates one, and copy `aat-env` again when a new rse-cft-lib release changes the pinned version.
 
 ### Images
 
@@ -110,9 +126,10 @@ The SQL Server and Service Bus emulator images come from MCR (`mcr.microsoft.com
 | `keyVaults` | `{}` | As the java chart: vault, `excludeEnvironmentSuffix`, `mountPath`, `disabled`, `secrets` (names or name and alias), mounted under `/mnt/secrets/<vault>` |
 | `stubbed`, `stubbedUrl` | `[]`, wiremock service | Variables pointed at wiremock. The render fails if `stubbed` is set with neither `wiremock.enabled` nor `stubbedUrl` |
 | `wiremock` | `enabled: false` | Values of the `wiremock` subchart. `releaseNameOverride` defaults to `<release>-wiremock` |
-| `aatEnv.*` | `rse-cft-lib`, `aat-env`, `9965bd45e4b9480fbcef609a8a0151f3`, `/app/build/cftlib` | Vault, secret, version and directory of the AAT env file. `enabled: false` leaves it to the image |
+| `vault` | `""` | The team's own key vault (without the environment suffix), holding the secrets in [Secrets in the team vault](#secrets-in-the-team-vault). Required with `authMode: aat` |
+| `aatEnv.*` | team vault, `aat-env`, `9965bd45e4b9480fbcef609a8a0151f3`, latest, `/app/build/cftlib` | Vault, secret, file version, vault version and directory of the AAT env file. `enabled: false` leaves it to the image |
 | `aat.*` | | `s2sUrl`, `idamApiUrl`, `issuers`, `waIdamClientId`, `hmcIdamClientId` |
-| `platformKeyVaults` | `wa`, `hmc` | Vault and secrets exposed as environment variables for a feature |
+| `platformKeyVaults` | `wa`, `hmc`, in the team vault | Secrets exposed as environment variables for a feature, and the vault to read them from if not the team vault |
 | `serviceBus.enabled` | `""` | Follows `hmc` and `servicebus` in `features`, or force with a boolean |
 | `serviceBus.configPath` | `/app/build/cftlib/servicebus/Config.json` | Path in the image of the emulator's Config.json |
 | `serviceBus.sql.*`, `serviceBus.emulator.*`, `serviceBus.init.*` | | `image`, `memoryLimitMb`, `sqlWaitInterval`, `securityContext`, `resources` |

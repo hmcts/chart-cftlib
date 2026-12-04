@@ -116,6 +116,11 @@ spec:
   {{- end }}
 {{- end -}}
 
+{{/* The team's own vault, which holds the secrets the cftlib services need under AAT auth. */}}
+{{- define "cftlib.teamVault" -}}
+{{- required "vault is required with authMode aat: the team's own key vault (e.g. pcs), holding the secrets listed in the README" .Values.vault -}}
+{{- end -}}
+
 {{/* The platform key vaults that apply, as a list of dicts with key and info. */}}
 {{- define "cftlib.platformVaults" -}}
 {{- $active := list -}}

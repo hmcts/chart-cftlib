@@ -95,15 +95,24 @@ tolerations: []
 # the container filesystem, which a restart of the cftlib container replaces while the rest of the pod keeps running.
 postgresDataPath: /app/build/cftlib/postgres
 
+# The team's own key vault (e.g. pcs, which becomes pcs-aat), holding every secret the cftlib services need under AAT
+# auth: aat-env and, for the wa and hmc features, the secrets listed under platformKeyVaults. The README lists what to
+# copy into it. Required with authMode aat.
+vault: ""
+
 # Real AAT IDAM and S2S (authMode aat), with the service secrets of cftlib's AAT mode read from the aat-env secret
-# of the rse-cft-lib key vault. The file is mounted at <cftlibDir>/.aat-env-<version>, where
+# (a copy of rse-cft-lib's) in the team vault. The file is mounted at <cftlibDir>/.aat-env-<version>, where
 # CftlibExec looks for it before calling az. Values in it win over env. CI must not be set in the container.
 aatEnv:
   enabled: true
-  keyVault: rse-cft-lib
+  # Empty means the team vault.
+  keyVault: ""
   secret: aat-env
-  # The version pinned in CftlibExec.fetchAndSetAATSecrets. Change it with the rse-cft-lib release.
+  # The version pinned in CftlibExec.fetchAndSetAATSecrets, which names the file cftlib reads. Change it with the
+  # rse-cft-lib release, and copy that version of rse-cft-lib's aat-env into the team vault.
   version: 9965bd45e4b9480fbcef609a8a0151f3
+  # The version of the secret in the team vault; empty means the latest.
+  vaultVersion: ""
   cftlibDir: /app/build/cftlib
 
 # Endpoints of AAT for the services in cftlib's JVM, from global.environment.
@@ -124,7 +133,8 @@ aat:
 platformKeyVaults:
   wa:
     feature: wa
-    vault: wa
+    # Empty means the team vault.
+    vault: ""
     secrets:
       - name: s2s-secret-case-event-handler
         alias: S2S_SECRET_CASE_EVENT_HANDLER
@@ -142,7 +152,7 @@ platformKeyVaults:
         alias: RSE_LIB_WA_IDAM_CLIENT_SECRET
   hmc:
     feature: hmc
-    vault: hmc
+    vault: ""
     secrets:
       - name: hmc-cft-hearing-service-s2s-secret
         alias: IDAM_KEY_CFT_HEARING_SERVICE
