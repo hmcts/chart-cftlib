@@ -57,13 +57,14 @@ stubbedUrl: ""
 keyVaults: {}
 
 # Pod-wide readiness: a file the consumer's CFTLibConfigurer writes once the service is configured, whose
-# path is passed in readyFileEnv. The startup window is periodSeconds x failureThreshold, and matches the
-# 1220s the CNP library's helm install waits for the rollout.
+# path is passed in readyFileEnv. The startup window is periodSeconds x failureThreshold, 1000s. It is shorter than the
+# 1220s the CNP library's helm install waits for the rollout, so scheduling, the image pulls (3.6 GB for the cftlib
+# image, plus the Service Bus images) and the init container fit in the rest.
 readyFile: /tmp/cftlib-configured
 readyFileEnv: CFTLIB_READY_FILE
 startupProbe:
   periodSeconds: 10
-  failureThreshold: 122
+  failureThreshold: 100
 readinessProbe:
   periodSeconds: 15
 livenessProbe:

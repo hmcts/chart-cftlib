@@ -79,6 +79,7 @@ With `authMode: aat` (the default) the pod uses AAT IDAM and S2S and no simulato
 
 - The `aat-env` secret of the `rse-cft-lib` key vault is mounted at `build/cftlib/.aat-env-<aatEnv.version>`, where cftlib looks for it before calling `az`. Keep `aatEnv.version` equal to the version pinned in `CftlibExec.fetchAndSetAATSecrets` for the rse-cft-lib release in use. Variables in that file take precedence over the chart's `env`.
 - `S2S_URL` and `IDAM_API_URL` are set from `global.environment`. cftlib defaults the token issuers AAT deploys itself (HMC's `OIDC_ISSUER*`, WA's `IDAM_SECURITY_ALLOWED_ISSUER_0` and `_1`); `aat.issuers` replaces any of them.
+- The key vault volumes use workload identity. The client id is `workloadIdentityClientId`, or the `azure.workload.identity/client-id` annotation of the service account, looked up on the cluster. If neither gives one the install fails naming both. Under `helm template`, `helm lint` and dry runs nothing can be looked up, so a placeholder id is rendered instead.
 - `platformKeyVaults` reads the S2S secrets of the in-JVM services, the system users and IDAM client secrets of work allocation and hearings, from the AAT `wa` and `hmc` vaults into environment variables. If `aat-env` already carries any of them, remove the entry: `platformKeyVaults.wa.disabled: true`, or replace its `secrets` list.
 
 ### Images
@@ -101,15 +102,15 @@ The SQL Server and Service Bus emulator images come from MCR (`mcr.microsoft.com
 | `authMode` | `aat` | `aat` or `local`, set as `RSE_LIB_AUTH_MODE` |
 | `maxHeap`, `maxHeapEnv` | `8g`, `CFTLIB_MAX_HEAP` | |
 | `readyFile`, `readyFileEnv` | `/tmp/cftlib-configured`, `CFTLIB_READY_FILE` | Marker file for the startup and readiness probes |
-| `startupProbe`, `readinessProbe`, `livenessProbe` | 122 x 10s, 15s, TCP 30s x 6 | The startup window is 1220s, as the CNP library's helm wait. `livenessProbe.enabled: false` removes it |
+| `startupProbe`, `readinessProbe`, `livenessProbe` | 100 x 10s, 15s, TCP 30s x 6 | The startup window is 1000s, inside the CNP library's 1220s helm wait. `livenessProbe.enabled: false` removes it |
 | `resources` | 12Gi / 14Gi, 2 / 7 CPU | Requests and limits of the cftlib container |
 | `securityContext`, `podSecurityContext` | user 1000, fsGroup 1000 | |
 | `nodeSelector`, `tolerations` | `{}`, `[]` | |
 | `terminationGracePeriodSeconds` | `30` | |
 | `postgresDataPath` | `/app/build/cftlib/postgres` | Mounted on an emptyDir |
-| `env` | `{}` | Team's own variables, templated, set last |
+| `env` | `{}` | Team's own variables, templated. They replace a variable of the chart with the same name, secret-backed ones included |
 | `keyVaults` | `{}` | As the java chart: vault, `excludeEnvironmentSuffix`, `mountPath`, `disabled`, `secrets` (names or name and alias), mounted under `/mnt/secrets/<vault>` |
-| `stubbed`, `stubbedUrl` | `[]`, wiremock service | Variables pointed at wiremock |
+| `stubbed`, `stubbedUrl` | `[]`, wiremock service | Variables pointed at wiremock. The render fails if `stubbed` is set with neither `wiremock.enabled` nor `stubbedUrl` |
 | `wiremock` | `enabled: false` | Values of the `wiremock` subchart. `releaseNameOverride` defaults to `<release>-wiremock` |
 | `aatEnv.*` | `rse-cft-lib`, `aat-env`, `9965bd45e4b9480fbcef609a8a0151f3`, `/app/build/cftlib` | Vault, secret, version and directory of the AAT env file. `enabled: false` leaves it to the image |
 | `aat.*` | | `s2sUrl`, `idamApiUrl`, `issuers`, `waIdamClientId`, `hmcIdamClientId` |

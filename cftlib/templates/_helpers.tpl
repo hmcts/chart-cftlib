@@ -26,7 +26,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- define "cftlib.serviceBusEnabled" -}}
 {{- if kindIs "bool" .Values.serviceBus.enabled -}}
 {{- if .Values.serviceBus.enabled }}true{{ end -}}
-{{- else if or (has "hmc" (.Values.features | default list)) (has "servicebus" (.Values.features | default list)) -}}
+{{- else if or (include "cftlib.hasFeature" (dict "root" . "feature" "hmc")) (include "cftlib.hasFeature" (dict "root" . "feature" "servicebus")) -}}
 true
 {{- end -}}
 {{- end -}}
@@ -38,6 +38,9 @@ true
 
 {{/* The URL stubbed variables point at. */}}
 {{- define "cftlib.stubbedUrl" -}}
+{{- if and .Values.stubbed (not .Values.stubbedUrl) (not .Values.wiremock.enabled) -}}
+{{- fail "stubbed needs wiremock.enabled or stubbedUrl" -}}
+{{- end -}}
 {{- if .Values.stubbedUrl -}}
 {{- tpl .Values.stubbedUrl . -}}
 {{- else -}}
@@ -79,8 +82,10 @@ spec:
     clientID: {{ $root.Values.workloadIdentityClientId | quote }}
     {{- else if and $serviceAccount $serviceAccount.metadata $serviceAccount.metadata.annotations (hasKey $serviceAccount.metadata.annotations "azure.workload.identity/client-id") }}
     clientID: {{ index $serviceAccount.metadata.annotations "azure.workload.identity/client-id" | quote }}
+    {{- else if not (lookup "v1" "Namespace" "" $root.Release.Namespace) }}
+    clientID: "00000000-0000-0000-0000-000000000000"
     {{- else }}
-    usePodIdentity: "true"
+    {{- fail (printf "no workload identity client id for service account %q: set workloadIdentityClientId, or annotate the service account with azure.workload.identity/client-id" (include "cftlib.serviceAccountName" $root)) }}
     {{- end }}
     keyvaultName: {{ .keyvault | quote }}
     tenantId: {{ required "global.tenantId is required" $global.tenantId | quote }}
@@ -116,7 +121,7 @@ spec:
 {{- $active := list -}}
 {{- if and (include "cftlib.vaultsEnabled" .) (eq (lower .Values.authMode) "aat") -}}
 {{- range $key, $info := .Values.platformKeyVaults -}}
-{{- if and $info (not $info.disabled) (has $info.feature ($.Values.features | default list)) -}}
+{{- if and $info (not $info.disabled) (include "cftlib.hasFeature" (dict "root" $ "feature" $info.feature)) -}}
 {{- $active = append $active (dict "key" $key "info" $info) -}}
 {{- end -}}
 {{- end -}}

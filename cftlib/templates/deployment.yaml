@@ -6,6 +6,39 @@
 {{- $platform := include "cftlib.platformVaults" . | fromJsonArray -}}
 {{- $aatEnvFile := printf "%s/.aat-env-%s" (trimSuffix "/" $values.aatEnv.cftlibDir) $values.aatEnv.version -}}
 {{- $sqlSecret := printf "%s-servicebus-sql" $name -}}
+{{- $env := dict -}}
+{{- $_ := set $env "RSE_LIB_DEPENDENCY_MODE" (dict "value" "process") -}}
+{{- if $values.features }}{{- $_ := set $env "RSE_LIB_FEATURES" (dict "value" (join "," $values.features)) }}{{ end -}}
+{{- $_ := set $env "RSE_LIB_AUTH_MODE" (dict "value" (lower $values.authMode)) -}}
+{{- $_ := set $env $values.maxHeapEnv (dict "value" $values.maxHeap) -}}
+{{- $_ := set $env $values.readyFileEnv (dict "value" $values.readyFile) -}}
+{{- if eq (lower $values.authMode) "aat" }}
+{{- $_ := set $env "S2S_URL" (dict "value" (tpl $values.aat.s2sUrl .)) -}}
+{{- $_ := set $env "IDAM_API_URL" (dict "value" (tpl $values.aat.idamApiUrl .)) -}}
+{{- range $key, $issuer := $values.aat.issuers }}{{- $_ := set $env $key (dict "value" (tpl $issuer $)) }}{{ end -}}
+{{- if include "cftlib.hasFeature" (dict "root" . "feature" "wa") }}{{- $_ := set $env "RSE_LIB_WA_IDAM_CLIENT_ID" (dict "value" $values.aat.waIdamClientId) }}{{ end -}}
+{{- if include "cftlib.hasFeature" (dict "root" . "feature" "hmc") }}{{- $_ := set $env "RSE_LIB_HMC_IDAM_CLIENT_ID" (dict "value" $values.aat.hmcIdamClientId) }}{{ end -}}
+{{- end }}
+{{- if $serviceBus }}
+{{- $_ := set $env "RSE_LIB_SERVICEBUS" (dict "value" "external") -}}
+{{- $_ := set $env "RSE_LIB_SERVICEBUS_HOST" (dict "value" "localhost") -}}
+{{- end }}
+{{- range $platform }}
+{{- $key := .key }}
+{{- range .info.secrets }}
+{{- $secret := ternary . (dict "name" .) (kindIs "map" .) }}
+{{- $var := default $secret.name $secret.alias }}
+{{- $_ := set $env $var (dict "valueFrom" (dict "secretKeyRef" (dict "name" (printf "%s-platform-%s" $name $key) "key" $var))) }}
+{{- end }}
+{{- end }}
+{{- $stubbedUrl := include "cftlib.stubbedUrl" . }}
+{{- range $values.stubbed }}
+{{- $stub := ternary . (dict "name" .) (kindIs "map" .) }}
+{{- $_ := set $env $stub.name (dict "value" (printf "%s%s" $stubbedUrl ($stub.path | default ""))) }}
+{{- end }}
+{{- range $key, $value := $values.env }}
+{{- $_ := set $env $key (dict "value" (tpl (toString $value) $)) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -111,62 +144,9 @@ spec:
             - containerPort: {{ $values.applicationPort }}
               name: http
           env:
-            - name: RSE_LIB_DEPENDENCY_MODE
-              value: process
-            {{- with $values.features }}
-            - name: RSE_LIB_FEATURES
-              value: {{ join "," . | quote }}
-            {{- end }}
-            - name: RSE_LIB_AUTH_MODE
-              value: {{ lower $values.authMode | quote }}
-            - name: {{ $values.maxHeapEnv }}
-              value: {{ $values.maxHeap | quote }}
-            - name: {{ $values.readyFileEnv }}
-              value: {{ $values.readyFile | quote }}
-            {{- if eq (lower $values.authMode) "aat" }}
-            - name: S2S_URL
-              value: {{ tpl $values.aat.s2sUrl . | quote }}
-            - name: IDAM_API_URL
-              value: {{ tpl $values.aat.idamApiUrl . | quote }}
-            {{- range $key, $issuer := $values.aat.issuers }}
+            {{- range $key := keys $env | sortAlpha }}
             - name: {{ $key }}
-              value: {{ tpl $issuer $ | quote }}
-            {{- end }}
-            {{- if has "wa" ($values.features | default list) }}
-            - name: RSE_LIB_WA_IDAM_CLIENT_ID
-              value: {{ $values.aat.waIdamClientId | quote }}
-            {{- end }}
-            {{- if has "hmc" ($values.features | default list) }}
-            - name: RSE_LIB_HMC_IDAM_CLIENT_ID
-              value: {{ $values.aat.hmcIdamClientId | quote }}
-            {{- end }}
-            {{- end }}
-            {{- if $serviceBus }}
-            - name: RSE_LIB_SERVICEBUS
-              value: external
-            - name: RSE_LIB_SERVICEBUS_HOST
-              value: localhost
-            {{- end }}
-            {{- range $platform }}
-            {{- $key := .key }}
-            {{- range .info.secrets }}
-            {{- $secret := ternary . (dict "name" .) (kindIs "map" .) }}
-            - name: {{ default $secret.name $secret.alias }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $name }}-platform-{{ $key }}
-                  key: {{ default $secret.name $secret.alias }}
-            {{- end }}
-            {{- end }}
-            {{- $stubbedUrl := include "cftlib.stubbedUrl" . }}
-            {{- range $values.stubbed }}
-            {{- $stub := ternary . (dict "name" .) (kindIs "map" .) }}
-            - name: {{ $stub.name }}
-              value: {{ printf "%s%s" $stubbedUrl ($stub.path | default "") | quote }}
-            {{- end }}
-            {{- range $key, $value := $values.env }}
-            - name: {{ $key }}
-              value: {{ tpl (toString $value) $ | quote }}
+              {{- toYaml (index $env $key) | nindent 14 }}
             {{- end }}
           volumeMounts:
             - name: postgres-data

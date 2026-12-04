@@ -1,5 +1,4 @@
 {{- $name := include "cftlib.name" . -}}
-{{- $features := .Values.features | default list -}}
 {{- $host := required "ingressHost is required" (tpl .Values.ingressHost .) -}}
 {{- $global := .Values.global | default dict -}}
 apiVersion: networking.k8s.io/v1
@@ -31,7 +30,7 @@ spec:
                 port:
                   number: 80
     {{- range .Values.publicHosts }}
-    {{- if or (not .feature) (has .feature $features) }}
+    {{- if or (not .feature) (include "cftlib.hasFeature" (dict "root" $ "feature" .feature)) }}
     - host: {{ printf "%s%s" .prefix $host | lower }}
       http:
         paths:
