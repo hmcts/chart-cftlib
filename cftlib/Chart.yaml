@@ -6,7 +6,7 @@ name: cftlib
 version: 0.1.0 # Do not change
 # The minimum rse-cft-lib release the chart needs: the first one carrying AAT-auth wa/hmc and
 # RSE_LIB_SERVICEBUS=external (hmcts/rse-cft-lib#2897). Update it to the release that contains that change.
-appVersion: 0.19.2593
+appVersion: "0.19.2595"
 type: application
 keywords:
   - cftlib
