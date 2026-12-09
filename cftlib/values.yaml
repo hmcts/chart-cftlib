@@ -39,6 +39,10 @@ maxHeapEnv: CFTLIB_MAX_HEAP
 # Environment of the cftlib container, for the team's own settings. Values are templated.
 env: {}
 
+# Environment variables read from Kubernetes secrets already in the namespace, such as one Flux decrypts:
+#   RSE_LIB_HMC_TO_CFT_CONNECTION_STRING: {secret: my-sb-preview, key: connectionString}
+secretEnv: {}
+
 # Environment variables set to the URL of the wiremock pod, so that the service calls its stubs instead of
 # the real dependency. An entry is a name, or a map of name and path to append to the URL.
 # Needs wiremock.enabled and the consumer's stub mappings ConfigMap, see the README.

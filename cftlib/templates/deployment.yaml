@@ -39,6 +39,9 @@
 {{- range $key, $value := $values.env }}
 {{- $_ := set $env $key (dict "value" (tpl (toString $value) $)) }}
 {{- end }}
+{{- range $key, $ref := $values.secretEnv }}
+{{- $_ := set $env $key (dict "valueFrom" (dict "secretKeyRef" (dict "name" (required (printf "secretEnv.%s.secret is required" $key) $ref.secret) "key" (required (printf "secretEnv.%s.key is required" $key) $ref.key)))) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -123,6 +123,7 @@ The SQL Server and Service Bus emulator images come from MCR (`mcr.microsoft.com
 | `terminationGracePeriodSeconds` | `30` | |
 | `postgresDataPath` | `/app/build/cftlib/postgres` | Mounted on an emptyDir |
 | `env` | `{}` | Team's own variables, templated. They replace a variable of the chart with the same name, secret-backed ones included |
+| `secretEnv` | `{}` | Variables read from Kubernetes secrets already in the namespace, as `NAME: {secret: <secret>, key: <key>}`. They replace `env` and the chart's own variables of the same name |
 | `keyVaults` | `{}` | As the java chart: vault, `excludeEnvironmentSuffix`, `mountPath`, `disabled`, `secrets` (names or name and alias), mounted under `/mnt/secrets/<vault>` |
 | `stubbed`, `stubbedUrl` | `[]`, wiremock service | Variables pointed at wiremock. The render fails if `stubbed` is set with neither `wiremock.enabled` nor `stubbedUrl` |
 | `wiremock` | `enabled: false` | Values of the `wiremock` subchart. `releaseNameOverride` defaults to `<release>-wiremock` |
